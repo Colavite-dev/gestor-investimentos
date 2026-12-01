@@ -1,0 +1,148 @@
+.access-denied-page {
+  display: grid;
+  min-height: calc(100dvh - 82px);
+  place-items: center;
+}
+
+.access-denied-card {
+  position: relative;
+  width: min(100%, 760px);
+  padding: clamp(28px, 5vw, 54px);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: radial-gradient(circle at 50% 0, rgb(43 101 255 / 11%), transparent 48%), var(--color-surface);
+  box-shadow: var(--shadow-surface);
+  text-align: center;
+}
+
+.access-denied-card::before {
+  position: absolute;
+  inset: 0 18% auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--color-primary-highlight), transparent);
+  content: '';
+}
+
+.access-denied-icon {
+  display: grid;
+  width: 68px;
+  height: 68px;
+  margin: 0 auto var(--space-5);
+  place-items: center;
+  border: 1px solid rgb(255 93 98 / 27%);
+  border-radius: 22px;
+  background: rgb(255 93 98 / 9%);
+  color: var(--color-danger);
+}
+
+.access-denied-code {
+  margin: 0 0 var(--space-3);
+  color: var(--color-primary-highlight);
+  font-size: .7rem;
+  font-weight: 800;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+
+.access-denied-card h2 {
+  max-width: 20ch;
+  margin: 0 auto;
+  color: var(--color-text-primary);
+  font-size: clamp(1.55rem, 3vw, 2.1rem);
+  letter-spacing: -.035em;
+  line-height: 1.16;
+}
+
+.access-denied-description {
+  max-width: 56ch;
+  margin: var(--space-4) auto 0;
+  color: var(--color-text-muted);
+  font-size: .92rem;
+  line-height: 1.7;
+}
+
+.access-denied-roles {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-3);
+  margin: var(--space-8) 0;
+}
+
+.access-denied-roles div {
+  display: grid;
+  min-width: 150px;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: rgb(0 4 13 / 45%);
+}
+
+.access-denied-roles dt {
+  color: var(--color-text-muted);
+  font-size: .68rem;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+
+.access-denied-roles dd {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: .84rem;
+  font-weight: 750;
+  letter-spacing: .08em;
+}
+
+.access-denied-roles div:last-child dd {
+  color: var(--color-primary-highlight);
+}
+
+.access-denied-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+.access-denied-actions .button {
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border-radius: var(--radius-md);
+  font-weight: 650;
+}
+
+.access-denied-actions .button:focus-visible {
+  outline: 2px solid var(--color-primary-highlight);
+  outline-offset: 3px;
+}
+
+.access-denied-help {
+  margin: var(--space-6) 0 0;
+  color: var(--color-text-muted);
+  font-size: .75rem;
+  line-height: 1.6;
+}
+
+@media (max-width: 560px) {
+  .access-denied-page {
+    min-height: auto;
+  }
+
+  .access-denied-roles {
+    gap: var(--space-2);
+  }
+
+  .access-denied-roles div {
+    min-width: 0;
+    flex: 1;
+    padding-inline: var(--space-3);
+  }
+
+  .access-denied-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

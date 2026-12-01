@@ -67,6 +67,26 @@ class CarteiraPosicaoServiceTest {
     }
 
     @Test
+    void incluiLucroRealizadoNoResultadoTotalSemMisturarComResultadoEmAberto() {
+        Carteira carteira = carteira();
+        Acao acao = new Acao("PETR4", "Petrobras", Mercado.BRASIL, new BigDecimal("120"), Instant.now());
+        when(carteiras.findByIdAndUsuarioId(1L, USUARIO_ID)).thenReturn(java.util.Optional.of(carteira));
+        when(operacoes.findByCarteiraIdOrderByDataOperacaoAscIdAsc(1L)).thenReturn(List.of(
+                operacao(carteira, acao, TipoOperacao.COMPRA, "2", "100"),
+                operacao(carteira, acao, TipoOperacao.VENDA, "1", "150"),
+                operacao(carteira, acao, TipoOperacao.COMPRA, "1", "110")
+        ));
+
+        var resumo = new CarteiraPosicaoService(carteiras, operacoes).resumo(1L, USUARIO_ID).porMoeda().get(Moeda.BRL);
+
+        assertThat(resumo.valorInvestido()).isEqualByComparingTo("210");
+        assertThat(resumo.patrimonioAtual()).isEqualByComparingTo("240");
+        assertThat(resumo.lucroPrejuizo()).isEqualByComparingTo("30");
+        assertThat(resumo.lucroRealizado()).isEqualByComparingTo("50");
+        assertThat(resumo.resultadoTotal()).isEqualByComparingTo("80");
+    }
+
+    @Test
     void preservaPrecoMedioPonderadoAposVendaERecalculaNaCompraPosterior() {
         Carteira carteira = carteira();
         Acao acao = acao();

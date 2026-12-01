@@ -25,6 +25,7 @@ const APP_NAVIGATION: readonly NavigationItem[] = [
 ] as const;
 
 const PAGE_TITLES: readonly { matches: (path: string) => boolean; title: string }[] = [
+  { matches: path => path === '/acesso-negado', title: 'Acesso negado' },
   { matches: path => path === '/', title: 'Dashboard' },
   { matches: path => path.includes('/historico'), title: 'Histórico de cotações' },
   { matches: path => path.startsWith('/corretoras'), title: 'Corretoras' },
@@ -40,7 +41,9 @@ function getPageTitle(path: string) {
 }
 
 function visibleNavigation(role?: 'USER' | 'ADMIN') {
-  return APP_NAVIGATION.filter(item => !item.adminOnly || role === 'ADMIN');
+  return role === 'ADMIN'
+    ? APP_NAVIGATION.filter(item => item.adminOnly)
+    : APP_NAVIGATION.filter(item => !item.adminOnly);
 }
 
 export function AuthenticatedShell({ children }: { children: ReactNode }) {

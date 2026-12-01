@@ -16,39 +16,64 @@ public class CarteiraPosicaoService {
 
     @Transactional(readOnly = true)
     public List<PosicaoResponse> listarPosicoes(Long carteiraId, Long usuarioId) {
-        garantirCarteira(carteiraId, usuarioId);
-        Map<Long, Acumulado> acumulados = new LinkedHashMap<>();
-        for (Operacao op : operacoes.findByCarteiraIdOrderByDataOperacaoAscIdAsc(carteiraId)) {
-            Acumulado a = acumulados.computeIfAbsent(op.getAcao().getId(), id -> new Acumulado(op.getAcao()));
-            if (op.getTipo() == TipoOperacao.COMPRA) { a.quantidade = a.quantidade.add(op.getQuantidade()); a.custo = a.custo.add(op.getQuantidade().multiply(op.getPrecoUnitario())); }
-            else { a.registrarVenda(op.getQuantidade()); }
-        }
-        return acumulados.values().stream().filter(a -> a.quantidade.signum() > 0).sorted(Comparator.comparing(a -> a.acao.getTicker())).map(Acumulado::toResponse).toList();
+        return posicoes(calcularAcumulados(carteiraId, usuarioId));
     }
 
     @Transactional(readOnly = true)
     public CarteiraResumoResponse resumo(Long carteiraId, Long usuarioId) {
-        List<PosicaoResponse> posicoes = listarPosicoes(carteiraId, usuarioId);
+        Map<Long, Acumulado> acumulados = calcularAcumulados(carteiraId, usuarioId);
+        List<PosicaoResponse> posicoes = posicoes(acumulados);
         Map<Moeda, ResumoMoedaResponse> resumo = new EnumMap<>(Moeda.class);
         for (Moeda moeda : Moeda.values()) {
             List<PosicaoResponse> ps = posicoes.stream().filter(p -> p.moeda() == moeda).toList();
-            if (ps.isEmpty()) continue;
+            List<Acumulado> ativosNaMoeda = acumulados.values().stream().filter(a -> a.acao.getMoeda() == moeda).toList();
+            if (ps.isEmpty() && ativosNaMoeda.isEmpty()) continue;
             BigDecimal investido = ps.stream().map(PosicaoResponse::valorInvestido).reduce(BigDecimal.ZERO, BigDecimal::add);
             boolean cotacoesCompletas = ps.stream().allMatch(p -> p.patrimonioAtual() != null);
             BigDecimal patrimonio = cotacoesCompletas ? ps.stream().map(PosicaoResponse::patrimonioAtual).reduce(BigDecimal.ZERO, BigDecimal::add) : null;
-            BigDecimal resultado = patrimonio == null ? null : patrimonio.subtract(investido);
-            resumo.put(moeda, new ResumoMoedaResponse(ps.size(), investido, patrimonio, resultado, rentabilidade(resultado, investido)));
+            BigDecimal resultadoEmAberto = patrimonio == null ? null : patrimonio.subtract(investido);
+            BigDecimal lucroRealizado = ativosNaMoeda.stream().map(a -> a.lucroRealizado).reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal resultadoTotal = resultadoEmAberto == null ? null : resultadoEmAberto.add(lucroRealizado);
+            resumo.put(moeda, new ResumoMoedaResponse(ps.size(), investido, patrimonio,
+                    resultadoEmAberto, rentabilidade(resultadoEmAberto, investido), lucroRealizado, resultadoTotal));
         }
         return new CarteiraResumoResponse(carteiraId, resumo);
     }
+
+    private Map<Long, Acumulado> calcularAcumulados(Long carteiraId, Long usuarioId) {
+        garantirCarteira(carteiraId, usuarioId);
+        Map<Long, Acumulado> acumulados = new LinkedHashMap<>();
+        for (Operacao operacao : operacoes.findByCarteiraIdOrderByDataOperacaoAscIdAsc(carteiraId)) {
+            Acumulado acumulado = acumulados.computeIfAbsent(operacao.getAcao().getId(), id -> new Acumulado(operacao.getAcao()));
+            if (operacao.getTipo() == TipoOperacao.COMPRA) {
+                acumulado.registrarCompra(operacao);
+            } else {
+                acumulado.registrarVenda(operacao);
+            }
+        }
+        return acumulados;
+    }
+
+    private List<PosicaoResponse> posicoes(Map<Long, Acumulado> acumulados) {
+        return acumulados.values().stream().filter(a -> a.quantidade.signum() > 0)
+                .sorted(Comparator.comparing(a -> a.acao.getTicker())).map(Acumulado::toResponse).toList();
+    }
+
     private void garantirCarteira(Long id, Long usuarioId) { carteiras.findByIdAndUsuarioId(id, usuarioId).orElseThrow(() -> CarteiraNotFoundException.porId(id)); }
     private static final class Acumulado {
         final Acao acao; BigDecimal quantidade = BigDecimal.ZERO; BigDecimal custo = BigDecimal.ZERO;
+        BigDecimal lucroRealizado = BigDecimal.ZERO;
         Acumulado(Acao acao) { this.acao = acao; }
-        void registrarVenda(BigDecimal quantidadeVendida) {
+        void registrarCompra(Operacao operacao) {
+            quantidade = quantidade.add(operacao.getQuantidade());
+            custo = custo.add(operacao.getQuantidade().multiply(operacao.getPrecoUnitario()));
+        }
+        void registrarVenda(Operacao operacao) {
+            BigDecimal quantidadeVendida = operacao.getQuantidade();
             if (quantidadeVendida.compareTo(quantidade) > 0) throw new IllegalStateException("Operações persistidas violam o saldo não negativo da posição");
-            if (quantidadeVendida.compareTo(quantidade) == 0) { quantidade = BigDecimal.ZERO; custo = BigDecimal.ZERO; return; }
             BigDecimal precoMedio = custo.divide(quantidade, 8, java.math.RoundingMode.HALF_UP);
+            lucroRealizado = lucroRealizado.add(quantidadeVendida.multiply(operacao.getPrecoUnitario().subtract(precoMedio)));
+            if (quantidadeVendida.compareTo(quantidade) == 0) { quantidade = BigDecimal.ZERO; custo = BigDecimal.ZERO; return; }
             quantidade = quantidade.subtract(quantidadeVendida);
             custo = custo.subtract(quantidadeVendida.multiply(precoMedio));
         }

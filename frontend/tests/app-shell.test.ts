@@ -6,10 +6,12 @@ const shellSource = readFileSync(new URL('../src/components/app-shell.tsx', impo
 const shellStyles = readFileSync(new URL('../src/components/app-shell.css', import.meta.url), 'utf8');
 const appSource = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
 
-test('shell mantém os itens atuais e condiciona Admin à role', () => {
+test('shell limita cada perfil às áreas permitidas', () => {
   for (const label of ['Dashboard', 'Corretoras', 'Ações', 'Carteiras', 'Operações', 'Admin']) assert.match(shellSource, new RegExp(`label: '${label}'`));
   assert.match(shellSource, /adminOnly: true/);
-  assert.match(shellSource, /!item\.adminOnly \|\| role === 'ADMIN'/);
+  assert.match(shellSource, /role === 'ADMIN'/);
+  assert.match(shellSource, /APP_NAVIGATION\.filter\(item => item\.adminOnly\)/);
+  assert.match(shellSource, /APP_NAVIGATION\.filter\(item => !item\.adminOnly\)/);
 });
 
 test('navegação ativa, sessão e logout pertencem à sidebar', () => {

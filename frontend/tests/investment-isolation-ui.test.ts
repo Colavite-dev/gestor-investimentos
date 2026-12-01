@@ -14,8 +14,9 @@ test('cliente financeiro não envia identidade ou owner no payload', () => {
 
 test('dashboard e detalhe descartam respostas da identidade anterior', () => {
   assert.match(dashboardSource, /const \{ user \} = useAuth\(\)/);
-  assert.match(dashboardSource, /\[user\?\.id\]/);
-  assert.match(dashboardSource, /\[selected, user\?\.id\]/);
+  assert.match(dashboardSource, /\[user\?\.id, walletSelectionKey\]/);
+  assert.match(dashboardSource, /\[selected, user\?\.id, loadSelectedWallet\]/);
+  assert.match(dashboardSource, /currentRequestId === requestId\.current/);
   assert.match(dashboardSource, /if \(active\)/);
   assert.match(dashboardSource, /return \(\) => \{ active = false; \}/);
 });

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Link, useParams } from 'react-router-dom';
 import { PieChart as PieIcon, Plus, RefreshCw } from 'lucide-react';
@@ -161,28 +161,72 @@ export function DashboardPage() {
   const [positions, setPositions] = useState<Posicao[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const requestId = useRef(0);
+  const walletSelectionKey = `adapt-invest.dashboard-wallet.${user?.id ?? 'anonymous'}`;
 
   useEffect(() => {
     let active = true;
     setWallets([]); setSelected(undefined); setSummary(undefined); setPositions([]); setError(''); setLoading(true);
-    carteirasApi.list().then(items => { if (active) { setWallets(items); setSelected(items[0]?.id); } })
+    carteirasApi.list().then(items => { if (active) {
+      setWallets(items);
+      const savedId = Number(sessionStorage.getItem(walletSelectionKey));
+      const selectedWallet = items.find(wallet => wallet.id === savedId) ?? items[0];
+      setSelected(selectedWallet?.id);
+      if (selectedWallet) sessionStorage.setItem(walletSelectionKey, String(selectedWallet.id));
+      else sessionStorage.removeItem(walletSelectionKey);
+    } })
       .catch(apiError => { if (active) setError(apiError.message); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [user?.id]);
-  useEffect(() => {
-    let active = true;
-    setSummary(undefined); setPositions([]); setError('');
-    if (selected) Promise.all([carteirasApi.summary(selected), carteirasApi.positions(selected)])
-      .then(([loadedSummary, loadedPositions]) => { if (active) { setSummary(loadedSummary); setPositions(loadedPositions); } })
-      .catch(apiError => { if (active) setError(apiError.message); });
-    return () => { active = false; };
+  }, [user?.id, walletSelectionKey]);
+
+  const loadSelectedWallet = useCallback(async () => {
+    if (!selected) return;
+    const currentRequestId = ++requestId.current;
+    try {
+      const [loadedSummary, loadedPositions] = await Promise.all([
+        carteirasApi.summary(selected),
+        carteirasApi.positions(selected)
+      ]);
+      if (currentRequestId === requestId.current) {
+        setSummary(loadedSummary);
+        setPositions(loadedPositions);
+        setError('');
+      }
+    } catch (apiError) {
+      if (currentRequestId === requestId.current) {
+        setError(apiError instanceof Error ? apiError.message : 'Não foi possível atualizar o dashboard.');
+      }
+    }
   }, [selected, user?.id]);
+
+  useEffect(() => {
+    setSummary(undefined); setPositions([]); setError('');
+    if (selected) void loadSelectedWallet();
+    return () => { ++requestId.current; };
+  }, [selected, user?.id, loadSelectedWallet]);
+
+  useEffect(() => {
+    if (!selected) return;
+    let refreshTimer: number | undefined;
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'hidden') return;
+      if (refreshTimer !== undefined) window.clearTimeout(refreshTimer);
+      refreshTimer = window.setTimeout(() => { void loadSelectedWallet(); }, 120);
+    };
+    window.addEventListener('focus', refreshWhenVisible);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      window.removeEventListener('focus', refreshWhenVisible);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+      if (refreshTimer !== undefined) window.clearTimeout(refreshTimer);
+    };
+  }, [selected, user?.id, loadSelectedWallet]);
 
   if (loading) return <LoadingState/>;
   if (error) return <ErrorAlert message={error}/>;
   if (!wallets.length) return <EmptyState title="Nenhuma carteira cadastrada" description="Crie sua primeira carteira para acompanhar seus investimentos." action={<Link className="button primary" to="/carteiras"><Plus size={16}/> Criar carteira</Link>}/>;
-  return <div className="page"><div className="page-heading"><div><p className="muted">Visão geral</p><h2>Seus investimentos</h2><p className="muted">Custo vem das operações; valor atual vem das cotações de mercado.</p></div><label className="select-wrap">Carteira<select value={selected} onChange={event => setSelected(Number(event.target.value))}>{wallets.map(wallet => <option value={wallet.id} key={wallet.id}>{wallet.nome}</option>)}</select></label></div><SummaryByCurrency summary={summary}/><DashboardValuationComparison summary={summary}/><Distribution positions={positions}/><div className="panel"><div className="panel-heading"><h3>Posições atuais</h3><Link to={`/carteiras/${selected}`}>Ver carteira →</Link></div>{positions.length ? <PositionsTable rows={positions}/> : <EmptyState title="Nenhuma posição nesta carteira" description="Registre uma compra para começar."/>}</div></div>;
+  return <div className="page"><div className="page-heading"><div><p className="muted">Visão geral</p><h2>Seus investimentos</h2><p className="muted">Custo vem das operações; valor atual vem das cotações de mercado.</p></div><label className="select-wrap">Carteira<select value={selected} onChange={event => { const id = Number(event.target.value); sessionStorage.setItem(walletSelectionKey, String(id)); setSelected(id); }}>{wallets.map(wallet => <option value={wallet.id} key={wallet.id}>{wallet.nome}</option>)}</select></label></div><SummaryByCurrency summary={summary}/><DashboardValuationComparison summary={summary}/><Distribution positions={positions}/><div className="panel"><div className="panel-heading"><h3>Posições atuais</h3><Link to={`/carteiras/${selected}`}>Ver carteira →</Link></div>{positions.length ? <PositionsTable rows={positions}/> : <EmptyState title="Nenhuma posição nesta carteira" description="Registre uma compra para começar."/>}</div></div>;
 }
 
 function PortfolioDetailPremium({ wallet, summary, positions, operations }: { wallet?: Carteira; summary?: CarteiraResumo; positions: Posicao[]; operations: Operacao[] }) {

@@ -18,6 +18,23 @@ test('dashboard preserva gráfico de barras e separação entre BRL e USD', () =
   assert.match(dashboardSource, /patrimonioAtual/);
 });
 
+test('dashboard lembra a carteira e atualiza posições ao voltar à aba', () => {
+  assert.match(dashboardSource, /adapt-invest\.dashboard-wallet\./);
+  assert.match(dashboardSource, /sessionStorage\.setItem\(walletSelectionKey/);
+  assert.match(dashboardSource, /window\.addEventListener\('focus', refreshWhenVisible\)/);
+  assert.match(dashboardSource, /document\.addEventListener\('visibilitychange', refreshWhenVisible\)/);
+  assert.match(dashboardSource, /carteirasApi\.summary\(selected\)/);
+  assert.match(dashboardSource, /carteirasApi\.positions\(selected\)/);
+});
+
+test('dashboard preserva os cards originais do resumo por moeda', () => {
+  assert.match(dashboardSource, /Valor investido \(custo\)/);
+  assert.match(dashboardSource, /<Metric label="Valor atual"/);
+  assert.match(dashboardSource, /<Metric label="Resultado"/);
+  assert.match(dashboardSource, /<Metric label="Rentabilidade"/);
+  assert.doesNotMatch(dashboardSource, /Resultado em aberto|Resultado realizado|Resultado total/);
+});
+
 test('barras são estreitas, espaçadas e usam cores semânticas', () => {
   assert.match(dashboardSource, /barCategoryGap="58%" barGap=\{8\}/);
   assert.equal((dashboardSource.match(/barSize=\{18\} maxBarSize=\{20\} radius=\{\[7, 7, 2, 2\]\}/g) ?? []).length, 2);
